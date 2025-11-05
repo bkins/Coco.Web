@@ -1,0 +1,49 @@
+﻿@using Coco.Web.Components.Shared
+@using Coco.Web.Services
+@inherits LayoutComponentBase
+
+@inject ApiHealthService HealthService
+
+
+<div class="page">
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+    
+    <main>
+        
+        <div class="top-row px-4">
+            <a href="http://localhost:5292/scalar/v1#tag/" target="_blank">Coco.APIs</a>
+            
+            <ApiStatusIndicator />
+        </div>
+
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        HealthService.OnStatusChanged += HandleStatusChanged;
+    }
+
+    private void HandleStatusChanged()
+    {
+        // Ensure we’re invoking StateHasChanged on the correct (UI) thread
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        HealthService.OnStatusChanged -= HandleStatusChanged;
+    }
+}

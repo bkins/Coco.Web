@@ -1,0 +1,69 @@
+@using Coco.Web.Services
+@inject ConsoleService Console
+
+<div>
+    
+    <button class="toggle-btn" @onclick="ToggleVisibility">
+        @* @(IsVisible ? "Hide Debug Console" : "Show Debug Console") *@
+        @(IsVisible ? " - " : " + ")
+    </button>
+    
+    @if (IsVisible)
+    {
+        <div class="debug-console">
+            @foreach (var log in Console.Logs)
+            {
+                if (log.StartsWith("[RAW RESPONSE BODY]") || log.StartsWith("[DESERIALIZED RESPONSE]"))
+                {
+                    <pre class="json-block">@((MarkupString)FormatJsonLog(log))</pre>
+                }
+                else
+                {
+                    <div>@log</div>
+                }
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private bool IsVisible = true;
+
+    protected override void OnInitialized()
+    {
+        Console.OnLogAdded += OnLogAdded;
+    }
+
+    private void OnLogAdded() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Console.OnLogAdded -= OnLogAdded;
+    }
+
+    private void ToggleVisibility() => IsVisible = !IsVisible;
+
+    private string FormatJsonLog(string log)
+    {
+        // your existing JSON formatting code (unchanged)
+        var cleaned = log.Replace("[RAW RESPONSE BODY]", "")
+                         .Replace("[DESERIALIZED RESPONSE]", "")
+                         .Trim();
+
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(cleaned);
+            var pretty = System.Text.Json.JsonSerializer.Serialize(doc, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+            var highlighted = System.Text.RegularExpressions.Regex.Replace(pretty, "(\"[^\"]+\":)", "<span class='json-key'>$1</span>");
+            highlighted = System.Text.RegularExpressions.Regex.Replace(highlighted, ":\\s*\"([^\"]*)\"", ": <span class='json-string'>\"$1\"</span>");
+            highlighted = System.Text.RegularExpressions.Regex.Replace(highlighted, ":\\s*(\\d+)", ": <span class='json-number'>$1</span>");
+            highlighted = System.Text.RegularExpressions.Regex.Replace(highlighted, ":\\s*(true|false)", ": <span class='json-bool'>$1</span>");
+            highlighted = System.Text.RegularExpressions.Regex.Replace(highlighted, ":\\s*(null)", ": <span class='json-null'>$1</span>");
+            return highlighted;
+        }
+        catch
+        {
+            return System.Net.WebUtility.HtmlEncode(cleaned);
+        }
+    }
+}

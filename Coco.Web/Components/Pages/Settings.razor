@@ -1,0 +1,174 @@
+@page "/settings"
+@rendermode InteractiveServer
+
+@inject CocoApiService   ApiService
+@inject SettingsService  SettingsService
+@inject ApiHealthService HealthService
+
+@using Coco.Web.Models
+@using Coco.Web.Services
+
+<PageTitle>Settings</PageTitle>
+
+<header class="app-header">
+    <h1>⚙️ Settings</h1>
+    <small>Manage your Coco settings and check the API status.</small>
+</header>
+
+<div class="settings-container mt-4">
+    <div class="settings-section">
+        <h5>Project Configuration</h5>
+        <div class="form-group">
+            <label for="project-path">Project Path to Index:</label>
+            <input id="project-path" 
+                   type="text" 
+                   class="form-control" 
+                   @bind="ProjectPath"
+                   @bind:event="oninput" />
+        </div>
+        <div class="form-group mt-3">
+            <label for="model">AI Model:</label>
+            <select id="model" 
+                    class="form-select" 
+                    @bind="SelectedModel"
+                    @bind:event="oninput">
+                @if (models is not null)
+                {
+                    @foreach (var model in models)
+                    {
+                        <option value="@model">@model</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="timeoutSeconds">Timeout (in seconds):</label>
+            <input id="timeoutSeconds" 
+                   type="number" 
+                   class="form-control" 
+                   @bind="TimeoutSeconds"
+                   @bind:event="oninput" />
+        </div>
+        <div class="form-group">
+            <label for="cocoApiUrl">Coco.API URL:</label>
+            <input id="cocoApiUrl"
+                   type="url"
+                   class="form-control"
+                   @bind="CocoApiUrl"
+                   @bind:event="oninput">
+        </div>
+        <h5>Telemetry Auto-Refresh</h5>
+        <div class="form-check form-switch mb-2">
+            <InputCheckbox @bind-Value="SettingsService.AutoRefreshEnabled" class="form-check-input" />
+            <label class="form-check-label">Enable Auto-Refresh</label>
+        </div>
+
+        @if (SettingsService.AutoRefreshEnabled)
+        {
+            <div class="form-group">
+                <label for="refreshInterval">Refresh Interval (seconds)</label>
+                <InputNumber @bind-Value="SettingsService.AutoRefreshIntervalSeconds" 
+                             class="form-control" 
+                             id="refreshInterval" 
+                             min="5" max="300" />
+            </div>
+        }
+
+    </div>
+
+</div>
+
+@code {
+    
+    // Local variables that bind to UI controls
+    private string projectPath   = string.Empty;
+    private string selectedModel = string.Empty;
+    private int    timeoutSeconds;
+    private string cocoApiUrl = string.Empty;
+    
+    private List<string>?   models;
+    private HealthResponse? healthStatus;
+    private bool            isLoading;
+    private string          healthButtonText = "Check API Health";
+
+    private DebugConsole? debugConsole;
+    
+    protected override async Task OnInitializedAsync()
+    {
+        // Load current settings from the service into local variables
+        projectPath    = SettingsService.ProjectPath;
+        selectedModel  = SettingsService.SelectedModel;
+        timeoutSeconds = SettingsService.TimeoutSeconds;
+        cocoApiUrl     = SettingsService.CocoApiUrl;
+        
+        // Load available models
+        models = await ApiService.GetModelsAsync();
+    }
+
+    // Property with setter that syncs to service immediately
+    private string ProjectPath
+    {
+        get => projectPath;
+        set
+        {
+            if (projectPath != value)
+            {
+                projectPath                 = value;
+                SettingsService.ProjectPath = value;
+            }
+        }
+    }
+
+    // Property with setter that syncs to service immediately
+    private string SelectedModel
+    {
+        get => selectedModel;
+        set
+        {
+            if (selectedModel != value)
+            {
+                selectedModel                 = value;
+                SettingsService.SelectedModel = value;
+            }
+        }
+    }
+
+    public int TimeoutSeconds
+    {
+        get => timeoutSeconds;
+        set
+        {
+            if (timeoutSeconds != value)
+            {
+                timeoutSeconds                 = value;
+                SettingsService.TimeoutSeconds = value;
+            }
+        }
+    }
+
+    public string CocoApiUrl
+    {
+        get => cocoApiUrl;
+        set
+        {
+            if (cocoApiUrl != value)
+            {
+                cocoApiUrl                 = value;
+                SettingsService.CocoApiUrl = value;
+            }
+        }
+    }
+
+    private async Task CheckHealth()
+    {
+        isLoading = true;
+        healthButtonText = "Checking...";
+        StateHasChanged();
+
+        await HealthService.CheckHealthAsync();
+
+        healthButtonText = HealthService.IsHealthy ? "Health: OK" : "Health: Issues Found";
+        isLoading        = false;
+        StateHasChanged();
+    }
+}

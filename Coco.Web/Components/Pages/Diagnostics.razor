@@ -1,0 +1,101 @@
+@page "/diagnostics"
+@rendermode InteractiveServer
+
+@inject ApiHealthService HealthService
+@inject CocoApiService   ApiService
+
+@using Coco.Web.Models
+@using Coco.Web.Services
+
+<PageTitle>Diagnostics</PageTitle>
+
+<header class="app-header mb-4">
+    <h1>🩺 Diagnostics</h1>
+    <small>Monitor the health of Coco.API and access debugging tools.</small>
+</header>
+
+<section class="mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h5>API Health</h5>
+        <button class="btn btn-outline-light btn-sm" @onclick="CheckHealth" disabled="@_isLoading">
+            @_healthButtonText
+        </button>
+    </div>
+
+    @if (HealthService.LastResponse is not null)
+    {
+        var status = HealthService.LastResponse;
+        <div class="alert @(status.Success ? "alert-success" : "alert-danger")">
+            <h5>@(status.Success ? "✅ All Systems Operational" : "❌ Issues Detected")</h5>
+            <small>Last checked: @LastCheckedDisplay</small>
+        </div>
+    }
+    else
+    {
+        <div class="text-muted fst-italic">Health check not yet performed.</div>
+    }
+</section>
+
+<section class="mb-4">
+    <h5>Debug Console</h5>
+    <div class="card bg-dark text-light p-3">
+        <DebugConsole />
+    </div>
+</section>
+
+<section>
+    <h5>System Info</h5>
+    <div class="table-responsive">
+        <table class="table table-dark table-striped">
+            <tbody>
+                <tr>
+                    <td>API Base URL</td>
+                    <td>@ApiService.ApiBaseUrl</td>
+                </tr>
+                <tr>
+                    <td>Last Health Status</td>
+                    <td>@(HealthService.IsHealthy ? "Healthy" : "Unhealthy")</td>
+                </tr>
+                <tr>
+                    <td>Last Checked</td>
+                    <td>@LastCheckedDisplay</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@code {
+    
+    private bool   _isLoading;
+    private string _healthButtonText = "Run Health Check";
+
+    private async Task CheckHealth()
+    {
+        _isLoading = true;
+        _healthButtonText = "Checking...";
+        StateHasChanged();
+
+        await HealthService.CheckHealthAsync();
+
+        _healthButtonText = HealthService.IsHealthy 
+                                            ? "Health: OK" 
+                                            : "Health: Issues Found";
+        _isLoading = false;
+        StateHasChanged();
+    }
+    
+    private string LastCheckedDisplay
+    {
+        get
+        {
+            if (HealthService.LastResponse?.Timestamp is { } raw 
+             && DateTime.TryParse(raw, out var parsed))
+            {
+                return parsed.ToString("MM/dd/yyyy hh:mm:ss tt");
+            }
+
+            return "Never";
+        }
+    }
+}

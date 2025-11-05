@@ -1,0 +1,127 @@
+@page "/kanban"
+@using System.Text.Json
+@using Coco.Web.Services
+@using Coco.Web.Components.Shared
+
+@inject KanbanBoardService KanbanService
+@inject MarkdownService    MarkdownService
+@inject IJSRuntime         JS
+
+@* <h1 class="text-3xl font-bold mb-6">📊 Coco Kanban Board</h1> *@
+<h1 class="mb-4"><span class="bi bi-kanban text-primary"></span> Kanban Board</h1>
+
+@if (board == null)
+{
+    <p>Loading...</p>
+}
+else
+{
+    <CascadingValue Value="selfRef">
+        <div class="d-flex flex-row gap-3 overflow-auto">
+            <div class="flex-shrink-0" style="width:20rem;">
+                <KanbanColumn Title="🧰 To Do" Cards="board.ToDo" />
+            </div>
+            <div class="flex-shrink-0" style="width:20rem;">
+                <KanbanColumn Title="🚧 In Progress" Cards="board.InProgress" />
+            </div>
+            <div class="flex-shrink-0" style="width:20rem;">
+                <KanbanColumn Title="✅ Done" Cards="board.Done" />
+            </div>
+        </div>
+    </CascadingValue>
+    @* <pre>@JsonSerializer.Serialize(board, new JsonSerializerOptions { WriteIndented = true })</pre> *@
+    @* <div class="d-flex flex-row gap-3 overflow-auto"> *@
+    @*     <div class="flex-shrink-0" style="width:20rem;"> *@
+    @*         <KanbanColumn Title="🧰 To Do" Cards="board.ToDo" /> *@
+    @*     </div> *@
+    @*     <div class="flex-shrink-0" style="width:20rem;"> *@
+    @*         <KanbanColumn Title="🚧 In Progress" Cards="board.InProgress" /> *@
+    @*     </div> *@
+    @*     <div class="flex-shrink-0" style="width:20rem;"> *@
+    @*         <KanbanColumn Title="✅ Done" Cards="board.Done" /> *@
+    @*     </div> *@
+    @* </div> *@
+
+}
+<!-- Modal -->
+
+@if (showModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);" @onclick="@HideStory">
+        <div class="modal-dialog modal-lg modal-dialog-centered" @onclick:stopPropagation="true">
+            <div class="modal-content bg-dark text-light">
+                <div class="modal-header">
+                    <h5 class="modal-title">@selectedStoryId</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="@HideStory"></button>
+                </div>
+                <div class="modal-body">
+                    @if (string.IsNullOrEmpty(storyHtml))
+                    {
+                        <p>Loading...</p>
+                    }
+                    else
+                    {
+                        <div class="markdown-body" @onclick:stopPropagation="true" @key="selectedStoryId">
+                            @((MarkupString)storyHtml)
+                        </div>
+                        
+                        @* <div class="markdown-body" @onclick:stopPropagation="true" *@
+                        @*      @key="selectedStoryId" *@
+                        @*      @markup:html="storyHtml"></div> *@
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private KanbanBoard?                   board;
+    private bool                           showModal;
+    private string                         selectedStoryId = string.Empty;
+    private string?                        storyHtml;
+    private DotNetObjectReference<Kanban>? selfRef;
+
+    protected override async Task OnInitializedAsync()
+    {
+        board   = await KanbanService.LoadAsync();
+        selfRef = DotNetObjectReference.Create(this);
+    }
+    
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JS.InvokeVoidAsync("console.log", "✅ Blazor JS interop works");
+        }
+        
+        if (firstRender && selfRef is not null)
+        {
+            await JS.InvokeVoidAsync("kanbanInterop.setDotNetHelper", selfRef);
+        }
+    }
+
+    [JSInvokable]
+    public async Task ShowStoryFromJs(string storyId)
+    {
+        selectedStoryId = storyId;
+        showModal       = true;
+        storyHtml       = await MarkdownService.RenderStoryAsync(storyId);
+        StateHasChanged();
+    }
+    
+    public async Task ShowStory(string storyId)
+    {
+        selectedStoryId = storyId;
+        showModal       = true;
+        storyHtml       = await MarkdownService.RenderStoryAsync(storyId);
+        
+        StateHasChanged();
+    }
+    
+    public void HideStory()
+    {
+        showModal = false;
+        storyHtml = null;
+    }
+}

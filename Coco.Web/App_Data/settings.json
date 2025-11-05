@@ -1,0 +1,8 @@
+{
+  "ProjectPath": "C:\\Users\\benho\\source\\repos\\WatchList\\WatchLists\\Logger",
+  "SelectedModel": "llama3:latest",
+  "TimeoutSeconds": 500,
+  "CocoApiUrl": "http://localhost:5292",
+  "AutoRefreshEnabled": true,
+  "AutoRefreshIntervalSeconds": 600
+}

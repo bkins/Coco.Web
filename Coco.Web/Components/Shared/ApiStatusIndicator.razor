@@ -1,0 +1,18 @@
+@using Coco.Web.Services
+@inject ApiHealthService HealthService
+@rendermode InteractiveServer
+
+<div class="status-dot @(HealthService.IsHealthy ? "green" : "red")"
+     title="@(HealthService.IsHealthy ? "API healthy" : "API unreachable")">
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        HealthService.OnStatusChanged += HandleStatusChanged;
+    }
+
+    private void HandleStatusChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => HealthService.OnStatusChanged -= HandleStatusChanged;
+}

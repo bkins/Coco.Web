@@ -1,0 +1,436 @@
+﻿@page "/"
+@rendermode InteractiveServer
+
+@inject CocoApiService  ApiService
+@inject SettingsService SettingService
+@inject IJSRuntime      JSRuntime
+
+@using System.Globalization
+@using System.Text.Json
+@using Coco.Web.Models
+@using Coco.Web.Services
+@using Markdig
+
+<PageTitle>Coco - Your Co-Coder</PageTitle>
+@* <DebugConsole @ref="debugConsole"/> *@
+@inject ConsoleService  Console
+
+
+<header class="app-header">
+    <h1>🤖 Coco</h1>
+    <small>Your AI Co-Coder</small>
+</header>
+
+
+
+<div class="chat-container">
+    <div class="chat-response">
+        
+        @if (conversation.Any())
+        {
+            @foreach (var msg in conversation)
+            {
+                <div class="chat-message @(msg.Role)">
+                    @if (msg.IsTypingIndicator)
+                    {
+                        <div class="loading-container">
+                            <div class="loading-text">@msg.LoadingText</div>
+                            <div class="typing-indicator">
+                                <span></span><span></span><span></span>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <strong>@msg.Role:</strong>
+                        <div><br>@((MarkupString)Markdown.ToHtml(msg.Content))</div>
+                    }
+                </div>
+            }
+        }
+        else
+        {
+            <div class="welcome-message">Ask Coco a question about your codebase...</div>
+        }
+
+        @if (!string.IsNullOrEmpty(errorText))
+        {
+            <div class="alert alert-danger mt-2">@errorText</div>
+        }
+    </div>
+    
+    @* @if (indexStats != null  *@
+    @*   && isIndexed) *@
+    @* { *@
+    @*     <div class="stats - card"> *@
+    @*         <h6>📊 Index Statistics</h6> *@
+    @* *@
+    @*         <div class="stats - grid"> *@
+    @*             <div class="stat - item"> *@
+    @*                 <span class="stat - label"> Total Chunks:</span> *@
+    @*                 <span class="stat - value"> @indexStats.Data?.TotalChunks</span> *@
+    @*             </div> *@
+    @*             <div class="stat - item"> *@
+    @*                 <span class="stat - label"> Files Indexed:</span> *@
+    @*                 <span class="stat - value"> @indexStats.Data?.UniqueFiles</span> *@
+    @*             </div> *@
+    @*             @if (indexStats.Data?.LastUpdated != null) *@
+    @*             { *@
+    @*                 <div class="stat - item"> *@
+    @*                     <span class="stat - label"> Last Updated:</span> *@
+    @*                     <span class="stat - value"> @indexStats.Data.LastUpdated.Value.Date.ToLocalTime().ToString("g")</span> *@
+    @*                 </div> *@
+    @* *@
+    @*             } *@
+    @*         </div> *@
+    @*     </div> *@
+    @* } *@
+
+    @* <div class="chat-input-area"> *@
+    <div class="chat-input-area">
+        <textarea @ref="promptTextArea"
+                  value="@prompt"
+                  @oninput="OnPromptInput"
+                  placeholder="Ask a question..."
+                  rows="3">
+        </textarea>
+    </div>
+
+
+    <div class="button-bar">
+        <button class="btn btn-primary"
+                @onclick="StreamSubmitQuery"
+                disabled="@isLoading">
+            Send
+        </button>
+
+        <button class="btn btn-outline-secondary"
+                @onclick="StreamIndex"
+                @oncontextmenu:preventDefault
+                @oncontextmenu="ForceStreamIndex"
+                disabled="@isLoading">
+            Index Project
+        </button>
+    </div>
+</div>
+
+@code {
+    
+    private string           prompt = string.Empty;
+    private string?          errorText;
+    private bool             isLoading;
+    private StatsResponse?   indexStats;
+    private ElementReference promptTextArea;
+    
+    // These should now be managed on the Settings page or another state management solution.
+    // For simplicity, we'll hard-code them here, but ideally, they'd come from a shared service.
+    private string        projectPath   = string.Empty; //"C:\\Users\\benho\\source\\repos\\Coco.API";
+    private string        selectedModel = string.Empty; // "deepseek-coder:6.7b";
+    private bool          isIndexed     = false;
+    private List<Message> conversation  = new();
+    
+    protected override async Task OnInitializedAsync()
+    {
+        // Load current settings from the service into local variables
+        projectPath   = SettingService.ProjectPath;
+        selectedModel = SettingService.SelectedModel;
+    }
+    
+    
+    private void LogToDebugConsole(string source, object jsonObject)
+    {
+        var options = new JsonSerializerOptions { WriteIndented = true };
+        Console.AddLog($"{source} {JsonSerializer.Serialize(jsonObject, options)}");
+    }
+
+    private void LogToDebugConsole (string source
+                                  , string message)
+    {
+        Console.AddLog($"{source} {message}");
+    }
+    
+    private async Task StreamIndex()
+    {
+        if (string.IsNullOrWhiteSpace( projectPath))
+        {
+            errorText = "Project path is not set. Please configure it on the Settings page.";
+            return;
+        }
+
+        isLoading = true;
+        errorText = null;
+        var indexingMessage = new Message
+                              {
+                                  Role              = "system"
+                                , IsTypingIndicator = true
+                                , LoadingText       = "Starting indexing..."
+                              };
+        conversation.Add(indexingMessage);
+        StateHasChanged();
+
+        try
+        {
+            await ApiService.StreamIndexAsync(projectPath, progress =>
+            {
+                ReportStatus(indexingMessage
+                           , progress);
+                
+                if (progress.Status == OperationStage.Completed) isIndexed = true;
+                
+                InvokeAsync(StateHasChanged);
+            });
+            
+            if (isIndexed)
+            {
+                indexStats = await ApiService.GetStats();
+            }
+            
+            await Task.Delay(1500); // Show completion message briefly
+        }
+        catch (Exception ex)
+        {
+            errorText = $"An exception occurred during indexing: {ex.Message}";
+        }
+        finally
+        {
+            conversation.Remove(indexingMessage);
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void ReportStatus (Message       indexingMessage
+                             , IndexProgress progress)
+    {
+        indexingMessage.LoadingText = progress.Status switch
+        {
+            // Custom progress output  TODO: Consider only having standard progress out
+            OperationStage.Scanning          => LogProgress(progress, $"Found {progress.Total} files to index...")
+          , OperationStage.Chunking          => LogProgress(progress, $"Chunking: {progress.CurrentFile} ({progress.Processed}/{progress.Total})")
+          , OperationStage.EmbeddingStart    => LogProgress(progress, "Embedding (Starting): ")
+          , OperationStage.EmbeddingProgress => LogProgress(progress, $"Embedding (Processing): {progress.Message} {progress.CurrentFile} ({progress.Processed}/{progress.Total})")
+          , OperationStage.EmbeddingComplete => LogProgress(progress, $"Embedding (Complete): ")
+          , OperationStage.Completed         => LogProgress(progress, $"✓ Completed! Indexed {progress.Processed} chunks.")
+          , OperationStage.Skipped           => LogProgress(progress, "Skipping: ") 
+            
+            // Standard progress output -- simply use what was returned from the API
+          ,  OperationStage.Starting 
+          or OperationStage.Checking 
+          or OperationStage.EmbeddingError 
+          or OperationStage.Aggregating 
+          or OperationStage.Validating 
+          or OperationStage.Error 
+          or OperationStage.Searching 
+          or OperationStage.FoundContext 
+          or OperationStage.Filtered 
+          or OperationStage.Batched 
+          or OperationStage.Combining 
+          or OperationStage.ProcessingBatch 
+          or OperationStage.BatchComplete 
+          or OperationStage.UserMessage 
+          or OperationStage.ConversationComplete 
+          or OperationStage.ConversationResume 
+          or OperationStage.ConversationStart 
+          or OperationStage.Warning 
+          or OperationStage.Telemetry 
+          or OperationStage.RagProgress 
+          or OperationStage.OllamaService 
+          or OperationStage.VectorStorage 
+          or OperationStage.ModelProviderProgress => LogProgress(progress)
+          
+          // UNKNOWN     
+          , OperationStage.Unknown => LogProgress(progress, "KNOWN - Unknown OperationStage")
+          , _                      => LogProgress(progress, "UNKNOWN OperationStage")
+        };
+    }
+
+    private string LogProgress (IndexProgress progress
+                              , string        extraInfo = "")
+    {
+        var timestamp      = progress.Timestamp.ToLocalTime().ToString(CultureInfo.InvariantCulture);
+        var timestampValue = timestamp.Trim() == string.Empty ? string.Empty : $"[{timestamp}] ";
+        
+        var value = $"{timestampValue}{extraInfo}: {progress.Message}";
+
+        var json = JsonSerializer.Serialize(progress, new JsonSerializerOptions { WriteIndented = true });
+        LogToDebugConsole("[DEBUG]", json);
+        if (extraInfo == "UNKNOWN OperationStage")
+        {
+            LogToDebugConsole("[DEBUG]", $"{extraInfo}: {progress.Status}:{Environment.NewLine}{json}");
+        }
+        return value;
+
+    }
+    
+    private string LogChucking(IndexProgress progress, string timestampValue)
+    {
+        Console.WriteLineAsync($"Indexed File: {progress.CurrentFile}");
+        return $"{timestampValue}Chunking: {progress.CurrentFile} ({progress.Processed}/{progress.Total})";
+    }
+
+    // A method to handle input and call the JS function
+    private async Task OnPromptInput(ChangeEventArgs e)
+    {
+        prompt = e.Value?.ToString() ?? string.Empty;
+        await JSRuntime.InvokeVoidAsync("autoGrow", promptTextArea);
+    }
+    
+    private async Task StreamSubmitQuery()
+    {
+        if (string.IsNullOrWhiteSpace(prompt)) return;
+        if (!isIndexed)
+        {
+            await StreamIndex();
+            if (!isIndexed) return; // Stop if indexing failed
+        }
+        
+        isLoading = true;
+        var userMessage = new Message
+                          {
+                              Role    = "user"
+                            , Content = prompt
+                          };
+        conversation.Add(userMessage);
+
+        var thinkingMessage = new Message
+                              {
+                                  Role              = "assistant"
+                                , IsTypingIndicator = true
+                                , LoadingText       = "Thinking..."
+                              };
+        conversation.Add(thinkingMessage);
+        
+        var userPrompt = prompt;
+        prompt = string.Empty;
+        
+        await Task.Delay(1); 
+        //await JSRuntime.InvokeVoidAsync("autoGrow", promptTextArea);
+        await JSRuntime.InvokeVoidAsync("resetTextareaHeight", promptTextArea);
+        
+        StateHasChanged();
+        
+        try
+        {
+            var request = new AskRequest
+                          {
+                              Prompt       = userPrompt
+                            , Provider     = "Ollama"
+                            , Model        = selectedModel
+                            , Conversation = conversation.Where(message => ! message.IsTypingIndicator)
+                                                         .ToList()
+                          };
+
+            LogToDebugConsole("[REQUEST]", request);
+            
+            string? finalResponse = null;
+            
+            await ApiService.StreamSubmitQueryAsync(request, progress =>
+            {
+                thinkingMessage.LoadingText = progress.Stage switch
+                {
+                    "searching"        => "🔍 Searching your codebase..."
+                  , "found-context"    => $"✓ Found {progress.Detail ?? "context"}"
+                  , "processing-batch" => $"🧠 {progress.Detail ?? "processing"}"
+                  , "combining"        => "📝 Combining responses..."
+                  , "complete"         => "✓ Complete!"
+                  , _                  => progress.Stage ?? "Processing..."
+                };
+
+                if (progress.Stage == "complete")
+                {
+                    finalResponse = progress.Response;
+                }
+                
+                InvokeAsync(StateHasChanged);
+            });
+            
+            if (!string.IsNullOrEmpty(finalResponse))
+            {
+                conversation.Add(new Message { Role = "assistant", Content = finalResponse });
+                LogToDebugConsole("[FINAL RESPONSE]", finalResponse);
+            }
+            else
+            {
+                 conversation.Add(new Message
+                                  {
+                                      Role    = "system"
+                                    , Content = "No response received from the AI. But probably because you did not ask anything related to code."
+                                  });
+            }
+        }
+        catch (Exception ex)
+        {
+            conversation.Add(new Message
+                             {
+                                 Role    = "system"
+                               , Content = $"Request Failed: {ex.Message}"
+                             });
+            LogToDebugConsole("[ERROR]", ex.Message);
+        }
+        finally
+        {
+            conversation.Remove(thinkingMessage);
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task ForceStreamIndex(MouseEventArgs e)
+{
+    //e.PreventDefault(); // Disable the browser context menu
+    if (string.IsNullOrWhiteSpace(projectPath))
+    {
+        errorText = "Project path is not set. Please configure it on the Settings page.";
+        return;
+    }
+
+    isLoading = true;
+    errorText = null;
+    var indexingMessage = new Message
+    {
+        Role              = "system",
+        IsTypingIndicator = true,
+        LoadingText       = "🔄 Force re-indexing all files..."
+    };
+    conversation.Add(indexingMessage);
+    StateHasChanged();
+
+    try
+    {
+        await ApiService.StreamIndexAsync(projectPath, progress =>
+        {
+            ReportStatus(indexingMessage, progress);
+            // indexingMessage.LoadingText = progress.Status switch
+            // {
+            //     OperationStage.Scanning          => $"Found {progress.Total} files to re-index...",
+            //     OperationStage.Chunking          => LogChucking(progress),
+            //     OperationStage.EmbeddingStart    => $"Embedding (Starting): {progress.CurrentFile} ({progress.Processed}/{progress.Total})",
+            //     OperationStage.EmbeddingProgress => $"Embedding (Processing): {progress.CurrentFile} ({progress.Processed}/{progress.Total})",
+            //     OperationStage.Completed         => $"✓ Force re-index complete — {progress.Processed} chunks rebuilt.",
+            //     OperationStage.Skipped           => $"Skipping (ignored by force)...",
+            //     _                                => LogUnknown(progress)
+            // };
+            if (progress.Status == OperationStage.Completed)
+                isIndexed = true;
+
+            InvokeAsync(StateHasChanged);
+        }, force: true);
+
+        if (isIndexed)
+            indexStats = await ApiService.GetStats();
+
+        await Task.Delay(1500);
+    }
+    catch (Exception ex)
+    {
+        errorText = $"An exception occurred during force indexing: {ex.Message}";
+    }
+    finally
+    {
+        conversation.Remove(indexingMessage);
+        isLoading = false;
+        StateHasChanged();
+    }
+}
+
+}

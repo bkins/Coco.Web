@@ -1,0 +1,80 @@
+    @using Coco.Web.Components.Pages    @using Coco.Web.Services
+    
+    @inject IJSRuntime JS
+    
+    @namespace Coco.Web.Components.Shared
+    
+    <div class="rounded-2xl p-3 border shadow-sm bg-dark text-light">
+        <h2 class="h5 mb-3">@Title (@Cards.Count)</h2>
+        @foreach (var card in Cards)
+        {
+            <button type="button"
+                    class="w-100 text-start bg-secondary text-light rounded p-2 mb-2 border-0"
+                    onclick="kanbanInterop.onCardClick('@card.Id')">
+                <div class="fw-semibold text-info">@card.Id</div>
+                <div>@card.Title</div>
+            </button>
+        }
+    </div>
+
+    @code {
+        [Parameter]          public string                         Title          { get; set; } = "";
+        [Parameter]          public List<KanbanCard>               Cards          { get; set; } = new();
+        [Parameter]          public EventCallback<string>          OnCardSelected { get; set; }
+        [CascadingParameter] public DotNetObjectReference<Kanban>? ParentRef      { get; set; }
+        
+        private void TestClick()
+        {
+            Console.WriteLine("BUTTON CLICKED!");
+        }
+    }
+    @* <div class="rounded-2xl p-3 border shadow-sm bg-dark text-light"> *@
+    @*     <h2 class="h5 mb-3">@Title (@Cards.Count)</h2> *@
+    @* *@
+    @*     @foreach (var card in Cards) *@
+    @*     { *@
+    @*         $1$ #1# *@
+    @*         $1$ @onclick="() => OnCardSelected.InvokeAsync(card.Id)"> #1# *@
+    @*         <button type="button" *@
+    @*                 class="w-100 text-start bg-secondary text-light rounded p-2 mb-2 border-0" *@
+    @*                 @onclick="@(async () => await HandleCardClick(card.Id))"> *@
+    @*             <div class="fw-semibold text-info">@card.Id</div> *@
+    @*             <div>@card.Title</div> *@
+    @*         </button> *@
+    @*          *@
+    @*         $1$ <div class="bg-secondary text-light rounded p-2 mb-2 cursor-pointer" #1# *@
+    @*         $1$      @onclick="() => OnCardSelected.InvokeAsync(card.Id)"> #1# *@
+    @*         $1$     <div class="fw-semibold text-info">@card.Id</div> #1# *@
+    @*         $1$     <div>@card.Title</div> #1# *@
+    @*         $1$ </div> #1# *@
+    @*     } *@
+    @* </div> *@
+    @* *@
+    @* $1$ <div class="bg-gray-900/50 p-3 rounded-2xl shadow-md"> #1# *@
+    @* $1$     <h2 class="text-xl font-semibold mb-3">@Title (@Cards.Count)</h2> #1# *@
+    @* $1$ #1# *@
+    @* $1$     @foreach (var card in Cards) #1# *@
+    @* $1$     { #1# *@
+    @* $1$         <div class="bg-gray-800 hover:bg-gray-700 rounded-xl p-3 mb-2 cursor-pointer transition" #1# *@
+    @* $1$              @onclick="@(() => OpenCard(card))"> #1# *@
+    @* $1$             <div class="font-semibold text-indigo-300">@card.Id</div> #1# *@
+    @* $1$             <div>@card.Title</div> #1# *@
+    @* $1$         </div> #1# *@
+    @* $1$     } #1# *@
+    @* $1$ </div> #1# *@
+    @* *@
+    @* @code { *@
+    @*     [Parameter] public string                Title          { get; set; } = ""; *@
+    @*     [Parameter] public List<KanbanCard>      Cards          { get; set; } = new(); *@
+    @*     [Parameter] public EventCallback<string> OnCardSelected { get; set; } *@
+    @* *@
+    @*     private async Task HandleCardClick(string cardId) *@
+    @*     { *@
+    @*         Console.WriteLine($"Card clicked: {cardId}"); *@
+    @*         if (OnCardSelected.HasDelegate) *@
+    @*         { *@
+    @*             await OnCardSelected.InvokeAsync(cardId); *@
+    @*         } *@
+    @*     } *@
+    @* } *@
+

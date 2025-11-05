@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <TargetFramework>net9.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+
+        <!-- 🔑 Turn on interactive Razor Components -->
+        <RazorLangVersion>9.0</RazorLangVersion>
+        <RazorComponentGenerateMode>Server</RazorComponentGenerateMode>
+
+        <!-- Optional but good hygiene -->
+        <RootNamespace>Coco.Web</RootNamespace>
+        <ScopedCssEnabled>true</ScopedCssEnabled>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="ChartJs.Blazor.Fork" Version="2.0.2" />
+        <PackageReference Include="Markdig" Version="0.43.0" />
+        <PackageReference Include="Syncfusion.Blazor.Charts" Version="26.1.35" />
+    </ItemGroup>
+
+    <!-- 🧹 Backup-folder cleanup (safe to keep) -->
+    <ItemGroup>
+        <Compile Remove="Components\Shared\backup\**" />
+        <Compile Remove="Components\Pages\backup\**" />
+        <Compile Remove="Components\backup\**" />
+        <EmbeddedResource Remove="Components\Shared\backup\**" />
+        <EmbeddedResource Remove="Components\Pages\backup\**" />
+        <EmbeddedResource Remove="Components\backup\**" />
+        <Content Remove="Components\Shared\backup\**" />
+        <Content Remove="Components\Pages\backup\**" />
+        <Content Remove="Components\backup\**" />
+        <None Remove="Components\Shared\backup\**" />
+        <None Remove="Components\Pages\backup\**" />
+        <None Remove="Components\backup\**" />
+    </ItemGroup>
+
+</Project>

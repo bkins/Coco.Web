@@ -1,0 +1,19 @@
+@page "/ClickTest"
+<h3>ClickTest</h3>
+<p>
+    Count: <strong>@count</strong>
+</p>
+
+<button class="btn btn-primary" @onclick="Increment">
+    Click me
+</button>
+
+@code {
+    private int count;
+
+    private void Increment()
+    {
+        count++;
+        Console.WriteLine($"Clicked! Count = {count}");
+    }
+}

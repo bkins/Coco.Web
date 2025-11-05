@@ -1,0 +1,34 @@
+﻿<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">Coco.Web</a>
+    </div>
+</div>
+
+<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+
+<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+    <nav class="nav flex-column">
+        
+        <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+            <span class="bi bi-house-door-fill me-2"></span> Home
+        </NavLink>
+
+        <NavLink class="nav-link" href="kanban">
+            <span class="bi bi-kanban text-primary me-2"></span> Kanban
+        </NavLink>
+
+        <NavLink class="nav-link" href="settings">
+            <span class="bi bi-gear-fill me-2"></span> Settings
+        </NavLink>
+
+        <NavLink class="nav-link" href="diagnostics">
+            <span class="bi bi-activity text-success me2"></span> Diagnostics
+        </NavLink>
+        
+        <NavLink class="nav-link" href="telemetry">
+            <span class="bi bi-speedometer2 me-2"></span> Telemetry
+        </NavLink>
+        
+    </nav>
+</div>
+

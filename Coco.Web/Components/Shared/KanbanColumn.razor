@@ -1,0 +1,21 @@
+@using Coco.Web.Services
+@code {
+    [Parameter] public string                Title          { get; set; } = string.Empty;
+    [Parameter] public List<KanbanCard>      Cards          { get; set; } = new();
+    [Parameter] public EventCallback<string> OnCardSelected { get; set; }
+}
+
+<div class="rounded-2xl p-3 border shadow-sm bg-dark text-light"
+     style="width: 20rem; min-width: 20rem;">
+    <h2 class="h5 mb-3">@Title (@Cards.Count)</h2>
+
+    @foreach (var card in Cards)
+    {
+        <button type="button"
+                class="w-100 text-start bg-secondary text-light rounded p-2 mb-2 border-0"
+                @onclick="() => OnCardSelected.InvokeAsync(card.Id)">
+            <div class="fw-semibold text-info">@card.Id</div>
+            <div>@card.Title</div>
+        </button>
+    }
+</div>

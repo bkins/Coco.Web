@@ -1,0 +1,42 @@
+<div class="console-container bg-dark text-light rounded p-3 mt-3" style="height: 20rem; overflow-y: auto;">
+    @foreach (var line in output)
+    {
+        <div>@((MarkupString)line)</div>
+    }
+</div>
+
+<div class="d-flex mt-2">
+    <span class="text-primary me-2">&gt;</span>
+    <input @bind="currentCommand" @bind:event="oninput"
+           @onkeydown="HandleKey"
+           class="form-control bg-dark text-light border-secondary"
+           placeholder="Enter CocoPM command..." />
+</div>
+
+@code {
+    private List<string> output         = new();
+    private string       currentCommand = string.Empty;
+
+    [Parameter] public EventCallback<string> OnCommandEntered { get; set; }
+    [Parameter] public EventCallback<string> OnOutputLine     { get; set; }
+    
+    private async Task HandleKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(currentCommand))
+        {
+            output.Add($"> {currentCommand}");
+            await OnCommandEntered.InvokeAsync(currentCommand);
+            currentCommand = string.Empty;
+        }
+    }
+
+    public void WriteLine(string text)
+    {
+        output.Add(text);
+        StateHasChanged();
+        _ = OnOutputLine.InvokeAsync(text);
+    }
+
+    public void Clear() => output.Clear();
+    
+}

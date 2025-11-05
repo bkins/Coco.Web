@@ -1,0 +1,14 @@
+1. Can you see the AskAsync method in the code of RagService? What does it do?
+2. What parameters does AskAsync take in RagService class?
+3. How does RagService use the OllamaProvider class?
+4. Can you summarize what the code in RagService is responsible for overall?
+5. What happens if OllamaProvider returns an error in RagService class? How is it handled?
+6. Explain how a question from the user travels from the Ask endpoint to the model response in my code, step by step.
+7. What logging framework does RagService code use?
+8. If I wanted to add caching to RagService, where in the code would it make the most sense to do so?
+
+Additonal questions:
+1. Analyze your current chunk sizes and tell me if any code chunks appear truncated or semantically incomplete.
+2. Search for ‘AskAsync’ within my code and list which files you pulled context from, including their similarity scores.
+3. In your last batch, which code files were truncated, and how might that affect your ability to answer completely?
+

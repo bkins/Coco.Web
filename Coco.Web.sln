@@ -1,0 +1,25 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36203.30 d17.14
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Coco.Web", "Coco.Web\Coco.Web.csproj", "{40E358F1-FF6E-4B3A-8539-AF39C82C4CB0}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{40E358F1-FF6E-4B3A-8539-AF39C82C4CB0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{40E358F1-FF6E-4B3A-8539-AF39C82C4CB0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{40E358F1-FF6E-4B3A-8539-AF39C82C4CB0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{40E358F1-FF6E-4B3A-8539-AF39C82C4CB0}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {7A1F60D4-C216-41B5-A81A-1A1A99B92DDD}
+	EndGlobalSection
+EndGlobal
