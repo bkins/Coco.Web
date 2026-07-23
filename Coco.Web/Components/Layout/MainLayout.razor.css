@@ -6,6 +6,7 @@
 
 main {
     flex: 1;
+    padding-bottom: 2.5rem;
 }
 
 .sidebar {
@@ -102,4 +103,14 @@ main {
     }
 body {
     outline: 5px solid limegreen !important;
+}
+
+.global-activity-header {
+    background-color: rgba(40, 44, 52, 0.85);
+    color: #ccc;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 0.85rem;
+    min-width: 220px;
 }

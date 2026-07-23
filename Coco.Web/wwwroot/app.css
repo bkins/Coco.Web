@@ -479,3 +479,55 @@ h1:focus {
     vertical-align: middle;
     margin-right: 0.4rem;
 }
+
+.global-activity-feed {
+    z-index: 1050;
+}
+
+.activity-box {
+    backdrop-filter: blur(4px);
+    background-color: rgba(33, 37, 41, 0.9);
+}
+
+.global-activity-header.fade-out {
+    animation: fadeOut 0.8s ease-out forwards;
+}
+
+@keyframes fadeOut {
+    from { opacity: 1; }
+    to   { opacity: 0; }
+}
+
+.global-activity-header .idle-warning {
+    color: #f8d34a;
+}
+
+.api-status-indicator {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background-color: #28a745;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.3s ease-in-out;
+}
+
+.api-status-indicator.unhealthy { background-color: #dc3545; }
+
+.api-status-indicator.unhealthy {
+    background-color: #dc3545;
+}
+
+.api-status-indicator.pulse {
+    animation: pulseAnim 0.6s ease-in-out;
+}
+
+@keyframes pulseAnim {
+    0%   { transform: scale(1);   opacity: 1; }
+    50%  { transform: scale(1.6); opacity: 0.7; }
+    100% { transform: scale(1);   opacity: 1; }
+}
+
+.api-status-indicator.alive { background: #28a745; }
+.api-status-indicator.stale { opacity: 0.5; }

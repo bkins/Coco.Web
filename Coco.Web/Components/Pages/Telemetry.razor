@@ -1,20 +1,13 @@
 @page "/telemetry"
-
-@using ChartJs.Blazor
-@using ChartJs.Blazor.BarChart
-@using ChartJs.Blazor.Common
-@using ChartJs.Blazor.Common.Axes
-@using ChartJs.Blazor.Common.Axes.Ticks
-@using ChartJs.Blazor.Util
-
-@using Coco.Web.Models
+@using Coco.Contracts.Models
 @using Coco.Web.Services
-@using Position = ChartJs.Blazor.Common.Enums.Position
-
+@using TelemetryEntry = Coco.Web.Models.TelemetryEntry
 
 @rendermode InteractiveServer
 
 @inject CocoApiService ApiService
+@inject ConsoleService ConsoleService
+@inject SettingsService _settingsService
 
 <PageTitle>Telemetry</PageTitle>
 
@@ -33,17 +26,89 @@
             Auto-refresh <span class="text-warning fw-semibold">disabled</span> — updates on page load only
         </text>
     }
+
+    <div class="telemetry-toolbar mt-2">
+        <button class="btn btn-primary" @onclick="LoadTelemetryAsync" disabled="@_isRefreshing">
+            @(_isRefreshing ? "Refreshing..." : "Refresh")
+        </button>
+        <span class="ms-3 text-muted">Last Updated: @_lastActivity</span>
+
+        <div class="mt-2">
+            <button class="btn btn-danger btn-sm" @onclick="ShowConfirmDelete">🧹 Clear Telemetry Data</button>
+            @if (_showConfirm)
+            {
+                <div class="alert alert-warning d-inline-flex align-items-center ms-2 mb-0 p-2 rounded">
+                    <input type="checkbox" class="form-check-input me-2" id="confirmDelete"
+                           @bind="_confirmChecked" />
+                    <label for="confirmDelete" class="me-3 mb-0">Are you sure?</label>
+
+                    <button class="btn btn-sm btn-success me-2"
+                            disabled="@(!_confirmChecked || _isClearing)"
+                            @onclick="ConfirmClearTelemetry">
+                        @if (_isClearing)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1">Clearing…</span>
+                        }
+                        else
+                        {
+                            <span>OK</span>
+                        }
+                    </button>
+
+                    <button class="btn btn-sm btn-secondary" @onclick="CancelClearTelemetry">Cancel</button>
+                </div>
+            }
+        </div>
+    </div>
 </small>
 
-<p>Performance summary of recent RAG and Index operations.</p>
+<p class="mt-3">Text summary of recent RAG and Index operation performance.</p>
 
-@if (_entries is null)
+@if (_metrics is { Count: > 0 })
 {
-    <p>Loading…</p>
+    var improving = _metrics.Where(m => m.Trend?.Contains("Faster") == true).Select(m => m.OperationName);
+    var slowing   = _metrics.Where(m => m.Trend?.Contains("Slower") == true).Select(m => m.OperationName);
+
+    <div class="alert alert-secondary small">
+        <p class="mb-1">
+            Average operation duration: <strong>@($"{_metrics.Average(m => m.AverageDurationMs):N0} ms")</strong>,
+            success rate: <strong>@($"{_avgSuccessRate:P0}")</strong>.
+        </p>
+
+        @if (improving.Any() || slowing.Any())
+        {
+            <p class="mb-0">
+                @(improving.Any()
+                    ? $"Improving: {string.Join(", ", improving)}."
+                    : string.Empty)
+                @(slowing.Any()
+                    ? $" Slowing down: {string.Join(", ", slowing)}."
+                    : string.Empty)
+            </p>
+        }
+        else
+        {
+            <p class="mb-0 text-muted">All operations are stable.</p>
+        }
+    </div>
+}
+
+@if (_entries == null)
+{
+    <p>Loading telemetry...</p>
 }
 else
 {
-    <table class="table table-dark table-striped">
+    <!-- Raw Telemetry Log -->
+    <div class="form-check mb-2">
+        <input type="checkbox" class="form-check-input" id="showZero"
+               @bind="_showZeroDurations" />
+        <label class="form-check-label" for="showZero">
+            Show entries with 0 ms duration
+        </label>
+    </div>
+
+    <table class="table table-dark table-striped table-sm mb-4">
         <thead>
         <tr>
             <th>Time</th>
@@ -54,7 +119,7 @@ else
         </tr>
         </thead>
         <tbody>
-        @foreach (var e in _entries)
+        @foreach (var e in _entries.Where(x => _showZeroDurations || x.DurationMs > 0))
         {
             <tr class="@(e.Level == "Error" ? "table-danger" : "table-success")">
                 <td>@e.Timestamp.ToLocalTime().ToString("MM/dd HH:mm:ss")</td>
@@ -66,134 +131,120 @@ else
         }
         </tbody>
     </table>
-    
-    
-    @if (_metrics == null)
+
+    @if (_metrics != null && _metrics.Count > 0)
     {
-        <p>Loading telemetry...</p>
-    }
-    else
-    {
-        <div class="telemetry-dashboard">
-            
-            <div class="row mb-3">
-                <div class="col-md-3 mb-2">
-                    <div class="card bg-dark text-light p-3">
-                        <div class="small text-muted">Total Operations</div>
-                        <div class="h4 mb-0">@_metrics?.Count</div>
-                    </div>
-                </div>
-                <div class="col-md-3 mb-2">
-                    <div class="card bg-dark text-light p-3">
-                        <div class="small text-muted">Avg Success Rate</div>
-                        <div class="h4 mb-0">@($"{_avgSuccessRate:F0}%")</div>
-                    </div>
-                </div>
-                <div class="col-md-3 mb-2">
-                    <div class="card bg-dark text-light p-3">
-                        <div class="small text-muted">Last Activity</div>
-                        <div class="h6 mb-0">@_lastActivity</div>
-                    </div>
+        <!-- Summary Cards -->
+        <div class="row mb-3">
+            <div class="col-md-3 mb-2">
+                <div class="card bg-dark text-light p-3">
+                    <div class="small text-muted">Total Operations</div>
+                    <div class="h4 mb-0">@_metrics.Count</div>
                 </div>
             </div>
-
-            
-            <div class="card bg-dark text-light mb-4 p-3 shadow-sm">
-                <h5 class="card-title">Operation Metrics</h5>
-                @if (_metrics == null)
-                {
-                    <p>Loading metrics...</p>
-                }
-                else
-                {
-                    <div class="chart-container" style="height:400px;">
-                        <Chart Config="@_chartConfig"></Chart>
-                    </div>
-                }
+            <div class="col-md-3 mb-2">
+                <div class="card bg-dark text-light p-3">
+                    <div class="small text-muted">Avg Success Rate</div>
+                    <div class="h4 mb-0">@($"{_avgSuccessRate:P0}")</div>
+                </div>
             </div>
+            <div class="col-md-3 mb-2">
+                <div class="card bg-dark text-light p-3">
+                    <div class="small text-muted">Avg Duration</div>
+                    <div class="h4 mb-0">@($"{_metrics.Average(m => m.AverageDurationMs):N0} ms")</div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-2">
+                <div class="card bg-dark text-light p-3">
+                    <div class="small text-muted">Last Activity</div>
+                    <div class="h6 mb-0">@_lastActivity</div>
+                </div>
+            </div>
+        </div>
 
-            <div class="card bg-dark text-light p-3 shadow-sm">
-                <h5 class="card-title">Raw Telemetry Log</h5>
-                <table class="table table-dark table-striped table-sm mb-0">
-                    <thead>
+        <!-- Aggregated Metrics Table -->
+        <div class="card bg-dark text-light p-3 shadow-sm">
+            <h5 class="card-title">Aggregated Operation Metrics</h5>
+            <table class="table table-dark table-striped table-sm mb-0">
+                <thead>
+                <tr>
+                    <th>Last Activity</th>
+                    <th>Operation</th>
+                    <th>Avg Duration (ms)</th>
+                    <th>Count</th>
+                    <th>Success %</th>
+                    <th>Trend (vs last)</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var m in _metrics.OrderByDescending(m => m.LastActivity))
+                {
+                    var trendClass = m.Trend?.Contains("Faster") == true
+                        ? "text-success"
+                        : m.Trend?.Contains("Slower") == true
+                            ? "text-danger"
+                            : "text-muted";
+
                     <tr>
-                        <th>Time</th>
-                        <th>Operation</th>
-                        <th>Duration (ms)</th>
-                        <th>Count</th>
-                        <th>Success %</th>
+                        <td>@m.LastActivity.ToLocalTime().ToString("MM/dd HH:mm:ss")</td>
+                        <td>@m.OperationName</td>
+                        <td>@($"{m.AverageDurationMs:N0}")</td>
+                        <td>@m.Count</td>
+                        <td class="@(m.SuccessRate >= 0.9 ? "text-success" : m.SuccessRate >= 0.7 ? "text-warning" : "text-danger")">
+                            @($"{m.SuccessRate:P0}")
+                        </td>
+                        <td class="@trendClass">@m.Trend</td>
                     </tr>
-                    </thead>
-                    <tbody>
-                    @foreach (var m in _metrics)
-                    {
-                        <tr>
-                            <td>@m.LastActivity.ToLocalTime().ToString("MM/dd HH:mm:ss")</td>
-                            <td>@m.OperationName</td>
-                            <td>@m.AverageDurationMs</td>
-                            <td>@m.Count</td>
-                            <td>@($"{m.SuccessRate:F0}%")</td>
-                        </tr>
-                    }
-                    </tbody>
-                </table>
-            </div>
+                }
+                </tbody>
+            </table>
         </div>
     }
 }
 
 @code {
-    
-    //TODO: Refactor this file to modularize code for easier maintainability and shorter code base
-    
-    //Telemetry Raw. TODO; option to hide or simply remove later
-    private List<TelemetryEntry>?           _entries;
-    private TelemetryResponse?              _telemetryResponse;
-    
-    //Metric dashboard
-    private List<TelemetryMetricsResponse>? _metrics;
-    private BarConfig                       _chartConfig = new();
-    
-    //Refresh Timer
-    private          System.Timers.Timer? _refreshTimer;
-    private          System.Timers.Timer? _countdownTimer;
-    
-    [Inject] private SettingsService _settingsService        { get; set; } = default!;
-    private int             RefreshIntervalSeconds => _settingsService.AutoRefreshIntervalSeconds;
-    
-    private bool   _isRefreshing        = false;
-    private int    _secondsUntilRefresh;
+    private bool _showConfirm;
+    private bool _confirmChecked;
+    private bool _isClearing;
+    private bool _isRefreshing;
+    private bool _showZeroDurations;
+    private int _secondsUntilRefresh;
     private double _avgSuccessRate;
     private string _lastActivity = "—";
-    
+
+    private List<Coco.Contracts.Models.TelemetryEntry>? _entries;
+    private List<TelemetryMetricsResponse>? _metrics;
+    private TelemetryResponse? _telemetryResponse;
+
+    private Dictionary<string, double>? _previousAverages;
+    private System.Timers.Timer? _refreshTimer;
+    private System.Timers.Timer? _countdownTimer;
+
     protected override async Task OnInitializedAsync()
     {
         await LoadTelemetryAsync();
+
         if (_settingsService.AutoRefreshEnabled)
         {
-            _refreshTimer           =  new System.Timers.Timer(RefreshIntervalSeconds * 1000);
-            _refreshTimer.Elapsed   += async (_, _) => await RefreshTelemetryAsync();
-            _refreshTimer.AutoReset =  true;
+            _refreshTimer = new System.Timers.Timer(_settingsService.AutoRefreshIntervalSeconds * 1000);
+            _refreshTimer.Elapsed += async (_, _) => { if (!_isRefreshing) await RefreshTelemetryAsync(); };
+            _refreshTimer.AutoReset = true;
             _refreshTimer.Start();
 
-            _countdownTimer      = new System.Timers.Timer(1000);
-           _secondsUntilRefresh = RefreshIntervalSeconds;
-
+            _countdownTimer = new System.Timers.Timer(1000);
+            _secondsUntilRefresh = _settingsService.AutoRefreshIntervalSeconds;
             _countdownTimer.Elapsed += (_, _) =>
             {
                 _secondsUntilRefresh--;
-                
                 if (_secondsUntilRefresh <= 0)
-                    _secondsUntilRefresh = RefreshIntervalSeconds;
-                
+                    _secondsUntilRefresh = _settingsService.AutoRefreshIntervalSeconds;
                 InvokeAsync(StateHasChanged);
             };
-            
             _countdownTimer.AutoReset = true;
             _countdownTimer.Start();
         }
     }
-    
+
     private async Task LoadTelemetryAsync()
     {
         if (_isRefreshing) return;
@@ -201,40 +252,22 @@ else
 
         try
         {
-            _telemetryResponse = await ApiService.GetTelemetryAsync();
-            if (_telemetryResponse?.Success == true)
-                _entries = _telemetryResponse.Data;
-
+            _entries = (await ApiService.GetTelemetryAsync())?.Data;
             _metrics = await ApiService.GetTelemetryMetricsAsync();
-            if (_metrics is null || _metrics.Count == 0)
-                return;
 
-            _avgSuccessRate = _metrics.Average(m => m.SuccessRate);
-            _lastActivity = _metrics
-                            .OrderByDescending(m => m.LastActivity)
-                            .First()
-                            .LastActivity
-                            .ToLocalTime()
-                            .ToString("MM/dd/yyyy hh:mm:ss tt");
-
-            // update chart data only (reuse config)
-            _chartConfig.Data.Labels.Clear();
-            _chartConfig.Data.Datasets.Clear();
-
-            var durationDataset = new BarDataset<double>
-                                  {
-                                      Label           = "Avg Duration (ms)",
-                                      BackgroundColor = ColorUtil.FromDrawingColor(System.Drawing.Color.FromArgb(0, 230, 118)),
-                                      BorderWidth     = 1
-                                  };
-
-            foreach (var m in _metrics)
+            if (_metrics == null || _metrics.Count == 0)
             {
-                _chartConfig.Data.Labels.Add(m.OperationName);
-                durationDataset.Add(m.AverageDurationMs);
+                _avgSuccessRate = 0;
+                _lastActivity = "No data";
+                return;
             }
 
-            _chartConfig.Data.Datasets.Add(durationDataset);
+            _avgSuccessRate = _metrics.Average(m => m.SuccessRate);
+            _lastActivity = _metrics.OrderByDescending(m => m.LastActivity)
+                                    .First().LastActivity.ToLocalTime()
+                                    .ToString("MM/dd/yyyy hh:mm:ss tt");
+
+            ComputeTrends();
         }
         finally
         {
@@ -244,7 +277,64 @@ else
     }
 
     private async Task RefreshTelemetryAsync() => await LoadTelemetryAsync();
-    
+
+    private void ComputeTrends()
+    {
+        if (_metrics == null) return;
+
+        foreach (var m in _metrics)
+            m.Trend = "→ Stable";
+
+        if (_previousAverages == null)
+        {
+            _previousAverages = _metrics.ToDictionary(m => m.OperationName, m => m.AverageDurationMs);
+            return;
+        }
+
+        foreach (var m in _metrics)
+        {
+            if (_previousAverages.TryGetValue(m.OperationName, out var prev) && prev > 0)
+            {
+                var diff = m.AverageDurationMs - prev;
+                var pct  = (diff / prev) * 100;
+
+                m.Trend = pct switch
+                {
+                    > 10  => $"⬆️ Slower (+{pct:N1}%)",
+                    < -10 => $"⬇️ Faster ({pct:N1}%)",
+                    _     => $"→ Stable ({pct:N1}%)"
+                };
+            }
+        }
+
+        _previousAverages = _metrics.ToDictionary(m => m.OperationName, m => m.AverageDurationMs);
+    }
+
+    private void ShowConfirmDelete() => (_showConfirm, _confirmChecked, _isClearing) = (true, false, false);
+    private void CancelClearTelemetry() => (_showConfirm, _confirmChecked, _isClearing) = (false, false, false);
+
+    private async Task ConfirmClearTelemetry()
+    {
+        if (!_confirmChecked || _isClearing) return;
+        _isClearing = true;
+
+        try
+        {
+            var response = await ApiService.DeleteTelemetryAsync();
+            await ConsoleService.WriteLineAsync(response.Success
+                ? "[INFO] Telemetry cleared successfully."
+                : $"[ERROR] Failed to clear telemetry: {response.Error}");
+            await LoadTelemetryAsync();
+        }
+        finally
+        {
+            _isClearing = false;
+            _showConfirm = false;
+            _confirmChecked = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
     public void Dispose()
     {
         _refreshTimer?.Dispose();

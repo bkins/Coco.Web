@@ -1,5 +1,6 @@
 @page "/kanban"
 @using Coco.Web.Services
+@using Coco.Web.Avails
 
 @inject KanbanBoardService KanbanService
 @inject MarkdownService    MarkdownService
@@ -10,23 +11,34 @@
         <span class="bi bi-kanban text-primary"></span> Kanban Board
     </h1>
     <button class="btn btn-outline-light" @onclick="ToggleConsole">
-        @(showConsole ? "Hide CocoPM CLI" : "Show CocoPM CLI")
+        @(_showConsole ? "Hide CocoPM CLI" : "Show CocoPM CLI")
     </button>
 </div>
-@if (board is null)
+@if (_board is null)
 {
     <p>Loading board...</p>
 }
 else
 {
     <div class="d-flex flex-row gap-3 overflow-auto">
-        <KanbanColumn Title="📋 Backlog" Cards="board.Backlog" OnCardSelected="OpenStory" />
-        <KanbanColumn Title="🧰 To Do" Cards="board.ToDo" OnCardSelected="OpenStory"/>
-        <KanbanColumn Title="🚧 In Progress" Cards="board.InProgress" OnCardSelected="OpenStory"/>
-        <KanbanColumn Title="✅ Done" Cards="board.Done" OnCardSelected="OpenStory"/>
+        <KanbanColumn Title=@StringConsts.Backlog 
+                      Cards="_board.Backlog" 
+                      OnCardSelected="OpenStory" />
+        
+        <KanbanColumn Title=@StringConsts.ToDo 
+                      Cards="_board.ToDo" 
+                      OnCardSelected="OpenStory"/>
+        
+        <KanbanColumn Title=@StringConsts.InProgress 
+                      Cards="_board.InProgress" 
+                      OnCardSelected="OpenStory"/>
+        
+        <KanbanColumn Title=@StringConsts.Done 
+                      Cards="_board.Done" 
+                      OnCardSelected="OpenStory"/>
     </div>
     
-    @if (showConsole)
+    @if (_showConsole)
     {
         <div class="modal fade show d-block"
              style="background-color: rgba(0,0,0,0.5);"
@@ -45,7 +57,7 @@ else
                     </div>
 
                     <div class="modal-body">
-                        <ConsolePanel @ref="console"
+                        <ConsolePanel @ref="_console"
                                       OnCommandEntered="ExecuteCommand"
                                       OnOutputLine="HandleConsoleOutput" />
                     </div>
@@ -57,7 +69,7 @@ else
 }
 
 <!-- Modal -->
-@if (showModal)
+@if (_showModal)
 {
     <div class="modal fade show d-block"
          style="background-color: rgba(0,0,0,0.5);"
@@ -70,20 +82,20 @@ else
             <div class="modal-content bg-dark text-light">
 
                 <div class="modal-header d-flex justify-content-between align-items-center">
-                    <h5 class="modal-title mb-0">@selectedStoryId</h5>
+                    <h5 class="modal-title mb-0">@_selectedStoryId</h5>
 
                     <div class="d-flex gap-2 align-items-center ms-auto">
-                        @if (!string.IsNullOrEmpty(selectedStoryId))
+                        @if (!string.IsNullOrEmpty(_selectedStoryId))
                         {
                             <a class="btn btn-sm btn-outline-info"
-                               href="@GetObsidianLink(selectedStoryId)"
+                               href="@GetObsidianLink(_selectedStoryId)"
                                target="_blank"
                                title="Open in Obsidian">
                                 <i class="bi bi-box-arrow-up-right"></i>
                             </a>
                         }
 
-                        @if (isEditing)
+                        @if (_isEditing)
                         {
                             <button class="btn btn-sm btn-success" @onclick="SaveStoryAsync">
                                 <i class="bi bi-save"></i> Save
@@ -104,21 +116,21 @@ else
 
 
                 <div class="modal-body">
-                    @if (isEditing)
+                    @if (_isEditing)
                     {
                         <textarea class="form-control bg-dark text-light"
                   style="min-height: 60vh;"
-                  @bind="storyMarkdown">
+                  @bind="_storyMarkdown">
         </textarea>
                     }
-                    else if (string.IsNullOrEmpty(storyHtml))
+                    else if (string.IsNullOrEmpty(_storyHtml))
                     {
                         <p>Loading story...</p>
                     }
                     else
                     {
                         <div class="markdown-body">
-                            @((MarkupString)storyHtml)
+                            @((MarkupString)_storyHtml)
                         </div>
                     }
                 </div>
@@ -142,45 +154,48 @@ else
 
 @code {
     
-    private KanbanBoard?  board;
-    private bool          showModal;
-    private bool          showConsole;
-    private string        selectedStoryId = string.Empty;
-    private string?       storyHtml;
-    private ConsolePanel? console;
-    private bool          isEditing;
-    private string?       storyMarkdown;
+    private KanbanBoard?  _board;
+    private bool          _showModal;
+    private bool          _showConsole;
+    private string        _selectedStoryId = string.Empty;
+    private string?       _storyHtml;
+    private ConsolePanel? _console;
+    private bool          _isEditing;
+    private string?       _storyMarkdown;
 
-    [Inject] private CocoPmExecutor PmExecutor { get; set; } = default!;
+    [Inject] private CocoPmExecutor PmExecutor { get; set; } = null!;
 
     protected override async Task OnInitializedAsync()
     {
-        board = await KanbanService.LoadAsync();
+        _board = await KanbanService.LoadAsync();
     }
     
     private string GetObsidianLink(string storyId)
     {
+        // TODO: Move `vaultName` and `encodedPath` values to Settings
         const string vaultName   = "Docs"; // change this to your actual vault name
-        var          encodedPath = Uri.EscapeDataString($"ProjectManagement/stories/{storyId}");
+
+        var encodedPath = Uri.EscapeDataString($"ProjectManagement/stories/{storyId}");
+        
         return $"obsidian://open?vault={vaultName}&file={encodedPath}";
     }
     
     private async Task OpenStory(string storyId)
     {
-        selectedStoryId = storyId;
-        showModal       = true;
-        isEditing       = false;
-        storyMarkdown   = null;
-        storyHtml       = await MarkdownService.RenderStoryAsync(storyId);
+        _selectedStoryId = storyId;
+        _showModal       = true;
+        _isEditing       = false;
+        _storyMarkdown   = null;
+        _storyHtml       = await MarkdownService.RenderStoryAsync(storyId);
     }
     
     private async Task ToggleEditMode()
     {
-        if (isEditing)
+        if (_isEditing)
             return;
 
-        isEditing     = true;
-        storyMarkdown = await MarkdownService.LoadStoryRawAsync(selectedStoryId);
+        _isEditing     = true;
+        _storyMarkdown = await MarkdownService.LoadStoryRawAsync(_selectedStoryId);
         
         await JSRuntime.InvokeVoidAsync("cocoEditor.registerSaveShortcut", 
                                         DotNetObjectReference.Create(this));
@@ -189,7 +204,7 @@ else
     [JSInvokable]
     public async Task HandleCtrlS()
     {
-        if (isEditing)
+        if (_isEditing)
         {
             await SaveStoryAsync();
         }
@@ -197,25 +212,25 @@ else
     
     private async Task SaveStoryAsync()
     {
-        if (string.IsNullOrWhiteSpace(storyMarkdown))
+        if (string.IsNullOrWhiteSpace(_storyMarkdown))
             return;
 
-        await MarkdownService.SaveStoryAsync(selectedStoryId, storyMarkdown);
-        storyHtml = await MarkdownService.RenderStoryAsync(selectedStoryId);
-        isEditing = false;
+        await MarkdownService.SaveStoryAsync(_selectedStoryId, _storyMarkdown);
+        _storyHtml = await MarkdownService.RenderStoryAsync(_selectedStoryId);
+        _isEditing = false;
         
-        console?.WriteLine($"💾 {selectedStoryId} saved via Ctrl+S at {DateTime.Now:T}");
+        _console?.WriteLine($"💾 {_selectedStoryId} saved via Ctrl+S at {DateTime.Now:T}");
     }
 
     private void CancelEdit()
     {
-        isEditing     = false;
+        _isEditing     = false;
     }
     
     private void CloseStory()
     {
-        showModal = false;
-        storyHtml = null;
+        _showModal = false;
+        _storyHtml = null;
     }
     
     protected override void OnAfterRender(bool firstRender)
@@ -230,13 +245,13 @@ else
             if (string.IsNullOrWhiteSpace(command))
                 return;
 
-            console?.WriteLine($"> {command}");
+            //console?.WriteLine($"> {command}");
 
             if (command.StartsWith("pm ", StringComparison.OrdinalIgnoreCase))
             {
                 var cmd = command.Substring(3);
                 await foreach (var line in PmExecutor.RunCommandAsync(cmd))
-                    console?.WriteLine(line);
+                    _console?.WriteLine(line);
                 return;
             }
 
@@ -245,17 +260,27 @@ else
             switch (parts[0].ToLowerInvariant())
             {
                 case "help":
-                    console?.WriteLine("Built-in commands: help, list, show <id>, move <id> <state>");
-                    console?.WriteLine("To run CLI commands: prefix with 'pm', e.g. 'pm list'");
+                    _console?.WriteLine("To run CLI commands: prefix with 'pm', e.g. 'pm list'");
+                    _console?.WriteLine("Built-in CocoPM commands: help, list, show [id], move [id] [state]");
+                    _console?.WriteLine("Or for non-PM commands: cls (clear), quit (close console)");
                     break;
+                
+                case "cls":
+                    _console?.Clear();
+                    break;
+                    
+                case "quit":
+                    _showConsole = false;
+                    break;
+                    
                 default:
-                    console?.WriteLine($"Unknown command '{command}'. Type 'help' for options.");
+                    _console?.WriteLine($"Unknown command '{command}'. Type 'help' for options.");
                     break;
             }
         }
         catch (Exception ex)
         {
-            console?.WriteLine($"❌ {ex.Message}");
+            _console?.WriteLine($"❌ {ex.Message}");
         }
     }
     private async Task HandleConsoleOutput(string line)
@@ -273,22 +298,22 @@ else
     {
         try
         {
-            board = await KanbanService.LoadAsync();
+            _board = await KanbanService.LoadAsync();
             StateHasChanged();
-            console?.WriteLine("🔄 Board reloaded.");
+            _console?.WriteLine("🔄 Board reloaded.");
         }
         catch (Exception ex)
         {
-            console?.WriteLine($"❌ Failed to refresh board: {ex.Message}");
+            _console?.WriteLine($"❌ Failed to refresh board: {ex.Message}");
         }
     }
     private void ToggleConsole()
     {
-        showConsole = !showConsole;
+        _showConsole = !_showConsole;
     }
 
     private void CloseConsole()
     {
-        showConsole = false;
+        _showConsole = false;
     }
 }

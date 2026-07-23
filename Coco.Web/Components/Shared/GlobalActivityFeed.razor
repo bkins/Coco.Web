@@ -1,0 +1,97 @@
+@using Coco.Contracts.Models
+@using Coco.Web.Services
+@inject CocoApiService ApiService
+
+<div class="global-activity-header bg-dark text-light border rounded px-2 py-1 small">
+    @if (_messages.Count == 0)
+    {
+        <span class="text-muted">No recent activity</span>
+    }
+    else
+    {
+        var latest = _messages.First();
+        var elapsed = _operationStart.HasValue
+            ? DateTime.UtcNow - _operationStart.Value
+            : TimeSpan.Zero;
+        var idle = DateTime.UtcNow - _lastUpdate;
+
+        <span>
+            <strong>@latest.Status</strong>: @latest.Message
+            <span class="text-muted">
+                (@elapsed.TotalSeconds.ToString("0.0")s elapsed,
+                <span class="@(idle.TotalSeconds > 3 ? "idle-warning" : "")">
+                    @idle.TotalSeconds.ToString("0.0")s idle
+                </span>)
+            </span>
+        </span>
+    }
+</div>
+
+<div class="ms-3 text-muted text-end">
+    <span>@_messages.Count</span> update@((_messages.Count == 1) ? "" : "s")
+</div>
+
+@code {
+    private readonly List<IndexProgress> _messages = new();
+    private PeriodicTimer? _timer;
+    private DateTime? _operationStart;
+    private DateTime _lastUpdate = DateTime.UtcNow;
+    private string? _currentOperationId;
+    private bool _isIdle;
+
+    protected override async Task OnInitializedAsync()
+    {
+        ApiService.OnProgressReceived += HandleProgress;
+        _timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        _ = RefreshElapsedLoop();
+    }
+
+    private void HandleProgress(IndexProgress progress)
+    {
+        // Start new operation if no messages or correlation changed
+        if (_messages.Count        == 0 
+         || progress.CorrelationId != _currentOperationId)
+        {
+            _currentOperationId = progress.CorrelationId;
+            _operationStart     = DateTime.UtcNow;
+            _isIdle             = false;
+            
+            _messages.Clear();
+        }
+
+        _messages.Insert(0, progress);
+        _lastUpdate = DateTime.UtcNow;
+
+        // if (_messages.Count > 50)
+        //     _messages.RemoveRange(50, _messages.Count - 50);
+
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task RefreshElapsedLoop()
+    {
+        while (_timer != null && await _timer.WaitForNextTickAsync())
+        {
+            // Auto-clear after 5s idle
+            if (!_isIdle && _messages.Count > 0 &&
+                (DateTime.UtcNow - _lastUpdate).TotalSeconds > 5)
+            {
+                _isIdle = true;
+                _messages.Clear();
+                
+                _operationStart     = null;
+                _currentOperationId = null;
+                
+                await InvokeAsync(StateHasChanged);
+            }
+
+            await InvokeAsync(StateHasChanged); // refresh elapsed + idle
+        }
+    }
+
+    public void Dispose()
+    {
+        ApiService.OnProgressReceived -= HandleProgress;
+        _timer?.Dispose();
+    }
+}

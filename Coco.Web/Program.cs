@@ -1,4 +1,5 @@
-using Coco.Web.Components;
+using Coco.Contracts.Enums;
+using Coco.Contracts.Serialization;
 using Coco.Web.Services;
 using Syncfusion.Blazor;
 
@@ -13,9 +14,9 @@ builder.Services.AddRazorPages();
 builder.Services.AddServerSideBlazor();
 
 builder.Services.AddHttpClient();
-builder.Services.AddScoped<CocoApiService>();
+builder.Services.AddSingleton<CocoApiService>();
 builder.Services.AddScoped(sp => sp.GetRequiredService<IHttpClientFactory>().CreateClient("CocoApi"));
-builder.Services.AddScoped<ApiHealthService>();
+builder.Services.AddSingleton<ApiHealthService>();
 builder.Services.AddSingleton<SettingsService>();
 builder.Services.AddSingleton<ConsoleService>();
 builder.Services.AddSingleton<KanbanBoardService>();
@@ -23,6 +24,17 @@ builder.Services.AddSingleton<MarkdownService>();
 builder.Services.AddSingleton<CocoPmExecutor>();
 builder.Services.AddHostedService<CocoApiMonitorService>();
 builder.Services.AddSyncfusionBlazor();
+
+// Diagnostic hook: detect mismatched enum values in Web UI
+SafeEnumConverter<Operation>.OnEnumMismatch += (enumName, rawValue) =>
+{
+    Console.WriteLine($"[WEB EnumMismatch] {enumName}: '{rawValue}'");
+};
+
+SafeEnumConverter<OperationStage>.OnEnumMismatch += (enumName, rawValue) =>
+{
+    Console.WriteLine($"[WEB EnumMismatch] {enumName}: '{rawValue}'");
+};
 
 var app = builder.Build();
 

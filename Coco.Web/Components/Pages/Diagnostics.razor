@@ -4,7 +4,7 @@
 @inject ApiHealthService HealthService
 @inject CocoApiService   ApiService
 
-@using Coco.Web.Models
+@using Coco.Contracts.Diagnostics
 @using Coco.Web.Services
 
 <PageTitle>Diagnostics</PageTitle>
@@ -48,28 +48,81 @@
     <div class="table-responsive">
         <table class="table table-dark table-striped">
             <tbody>
-                <tr>
-                    <td>API Base URL</td>
-                    <td>@ApiService.ApiBaseUrl</td>
-                </tr>
-                <tr>
-                    <td>Last Health Status</td>
-                    <td>@(HealthService.IsHealthy ? "Healthy" : "Unhealthy")</td>
-                </tr>
-                <tr>
-                    <td>Last Checked</td>
-                    <td>@LastCheckedDisplay</td>
-                </tr>
+            <tr>
+                <td>API Base URL</td>
+                <td>@ApiService.ApiBaseUrl</td>
+            </tr>
+            <tr>
+                <td>Last Health Status</td>
+                <td>@(HealthService.IsHealthy ? "Healthy" : "Unhealthy")</td>
+            </tr>
+            <tr>
+                <td>Last Checked</td>
+                <td>@LastCheckedDisplay</td>
+            </tr>
             </tbody>
         </table>
     </div>
 </section>
 
+<button class="btn btn-primary mb-3" @onclick="RunSmokeTest">
+    Run API Smoke Test
+</button>
+
+@if (smokeResults is not null)
+{
+    <h4>Smoke Test Results</h4>
+    <table class="table table-striped table-sm">
+        <thead>
+        <tr>
+            <th>Method</th>
+            <th>Route</th>
+            <th>Status</th>
+            <th>Success</th>
+        </tr>
+        </thead>
+        <tbody>
+        @foreach (var r in smokeResults)
+        {
+            <tr>
+                <td>@r.Method</td>
+                <td>@r.Route</td>
+                <td>@r.StatusCode</td>
+                <td>
+                    @if (r.Success)
+                    {
+                        <span class="text-success fw-bold">✔</span>
+                    }
+                    else
+                    {
+                        <span class="text-danger fw-bold">✘</span>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+
 @code {
     
-    private bool   _isLoading;
-    private string _healthButtonText = "Run Health Check";
+    private bool                  _isLoading;
+    private string                _healthButtonText = "Run Health Check";
+    private List<ApiSmokeResult>? smokeResults;
+   
+    private async Task RunSmokeTest()
+    {
+        var route = $"{ApiService.ApiBaseUrl}/diagnostics/smoke";
 
+        var response = await ApiService.GetApiDataAsync<List<ApiSmokeResult>>(route);
+
+        if (response is not null)
+        {
+            smokeResults = response;
+        }
+    }
+    
     private async Task CheckHealth()
     {
         _isLoading = true;

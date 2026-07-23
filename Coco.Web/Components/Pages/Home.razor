@@ -7,7 +7,8 @@
 
 @using System.Globalization
 @using System.Text.Json
-@using Coco.Web.Models
+@using Coco.Contracts.Enums
+@using Coco.Contracts.Models
 @using Coco.Web.Services
 @using Markdig
 
@@ -59,34 +60,6 @@
         }
     </div>
     
-    @* @if (indexStats != null  *@
-    @*   && isIndexed) *@
-    @* { *@
-    @*     <div class="stats - card"> *@
-    @*         <h6>📊 Index Statistics</h6> *@
-    @* *@
-    @*         <div class="stats - grid"> *@
-    @*             <div class="stat - item"> *@
-    @*                 <span class="stat - label"> Total Chunks:</span> *@
-    @*                 <span class="stat - value"> @indexStats.Data?.TotalChunks</span> *@
-    @*             </div> *@
-    @*             <div class="stat - item"> *@
-    @*                 <span class="stat - label"> Files Indexed:</span> *@
-    @*                 <span class="stat - value"> @indexStats.Data?.UniqueFiles</span> *@
-    @*             </div> *@
-    @*             @if (indexStats.Data?.LastUpdated != null) *@
-    @*             { *@
-    @*                 <div class="stat - item"> *@
-    @*                     <span class="stat - label"> Last Updated:</span> *@
-    @*                     <span class="stat - value"> @indexStats.Data.LastUpdated.Value.Date.ToLocalTime().ToString("g")</span> *@
-    @*                 </div> *@
-    @* *@
-    @*             } *@
-    @*         </div> *@
-    @*     </div> *@
-    @* } *@
-
-    @* <div class="chat-input-area"> *@
     <div class="chat-input-area">
         <textarea @ref="promptTextArea"
                   value="@prompt"
@@ -95,7 +68,6 @@
                   rows="3">
         </textarea>
     </div>
-
 
     <div class="button-bar">
         <button class="btn btn-primary"
@@ -172,8 +144,8 @@
         {
             await ApiService.StreamIndexAsync(projectPath, progress =>
             {
-                ReportStatus(indexingMessage
-                           , progress);
+                // ReportStatus(indexingMessage
+                //            , progress);
                 
                 if (progress.Status == OperationStage.Completed) isIndexed = true;
                 
@@ -189,7 +161,12 @@
         }
         catch (Exception ex)
         {
-            errorText = $"An exception occurred during indexing: {ex.Message}";
+            errorText = $"An exception occurred during indexing: {ex.Message} (see Diagnostics Console for more information).";
+            
+            var source = "[StreamIndex - Exception]";
+            
+            LogToDebugConsole(source, errorText);
+            LogToDebugConsole(source, ex.StackTrace ?? "No stack trace provided in exception");
         }
         finally
         {
@@ -215,28 +192,22 @@
             
             // Standard progress output -- simply use what was returned from the API
           ,  OperationStage.Starting 
-          or OperationStage.Checking 
-          or OperationStage.EmbeddingError 
+          or OperationStage.Checking  
           or OperationStage.Aggregating 
           or OperationStage.Validating 
           or OperationStage.Error 
-          or OperationStage.Searching 
-          or OperationStage.FoundContext 
-          or OperationStage.Filtered 
-          or OperationStage.Batched 
+          or OperationStage.Searching
           or OperationStage.Combining 
-          or OperationStage.ProcessingBatch 
-          or OperationStage.BatchComplete 
           or OperationStage.UserMessage 
           or OperationStage.ConversationComplete 
           or OperationStage.ConversationResume 
           or OperationStage.ConversationStart 
           or OperationStage.Warning 
           or OperationStage.Telemetry 
-          or OperationStage.RagProgress 
-          or OperationStage.OllamaService 
-          or OperationStage.VectorStorage 
-          or OperationStage.ModelProviderProgress => LogProgress(progress)
+          or OperationStage.Processing
+          or OperationStage.CombiningComplete
+          or OperationStage.Active
+          or OperationStage.VectorStorage => LogProgress(progress)
           
           // UNKNOWN     
           , OperationStage.Unknown => LogProgress(progress, "KNOWN - Unknown OperationStage")
@@ -380,7 +351,10 @@
     //e.PreventDefault(); // Disable the browser context menu
     if (string.IsNullOrWhiteSpace(projectPath))
     {
-        errorText = "Project path is not set. Please configure it on the Settings page.";
+        errorText = $"Project path is not set. Please configure it on the Settings page. (see Diagnostics Console for more information).";
+        var source = "[ForceStreamIndex - Warning]";
+        LogToDebugConsole(source, errorText);
+        
         return;
     }
 
@@ -399,17 +373,8 @@
     {
         await ApiService.StreamIndexAsync(projectPath, progress =>
         {
-            ReportStatus(indexingMessage, progress);
-            // indexingMessage.LoadingText = progress.Status switch
-            // {
-            //     OperationStage.Scanning          => $"Found {progress.Total} files to re-index...",
-            //     OperationStage.Chunking          => LogChucking(progress),
-            //     OperationStage.EmbeddingStart    => $"Embedding (Starting): {progress.CurrentFile} ({progress.Processed}/{progress.Total})",
-            //     OperationStage.EmbeddingProgress => $"Embedding (Processing): {progress.CurrentFile} ({progress.Processed}/{progress.Total})",
-            //     OperationStage.Completed         => $"✓ Force re-index complete — {progress.Processed} chunks rebuilt.",
-            //     OperationStage.Skipped           => $"Skipping (ignored by force)...",
-            //     _                                => LogUnknown(progress)
-            // };
+            // ReportStatus(indexingMessage, progress);
+            
             if (progress.Status == OperationStage.Completed)
                 isIndexed = true;
 
@@ -423,7 +388,12 @@
     }
     catch (Exception ex)
     {
-        errorText = $"An exception occurred during force indexing: {ex.Message}";
+        // TODO: BUG: Each first time the ForceStreamIndex is ran, an exception is caught. After that it is fine.
+        errorText = $"An exception occurred during force indexing: {ex.Message} (see Diagnostics Console for more information).";
+        LogToDebugConsole($"[ForceStreamIndex - Exception - Message]", errorText);
+        LogToDebugConsole($"[ForceStreamIndex - Exception - Stack Trace]{Environment.NewLine}"
+                        , ex.StackTrace ?? "No stack trace provided in exception");
+        
     }
     finally
     {

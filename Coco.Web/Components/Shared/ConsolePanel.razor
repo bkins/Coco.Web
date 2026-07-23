@@ -1,4 +1,9 @@
-<div class="console-container bg-dark text-light rounded p-3 mt-3" style="height: 20rem; overflow-y: auto;">
+
+@inject IJSRuntime JS
+
+<div @ref="_outputContainer"
+     class="console-container bg-dark text-light rounded p-3 mt-3"
+     style="height: 30rem; overflow-y: auto;">
     @foreach (var line in output)
     {
         <div>@((MarkupString)line)</div>
@@ -7,36 +12,182 @@
 
 <div class="d-flex mt-2">
     <span class="text-primary me-2">&gt;</span>
-    <input @bind="currentCommand" @bind:event="oninput"
+    
+    <input @ref="_inputRef"
+           @bind="currentCommand"
+           @bind:event="oninput"
            @onkeydown="HandleKey"
            class="form-control bg-dark text-light border-secondary"
            placeholder="Enter CocoPM command..." />
+
+
+
 </div>
 
 @code {
-    private List<string> output         = new();
-    private string       currentCommand = string.Empty;
+
+    private readonly List<string>     _history       = new();
+    private          int              _historyIndex  = -1;
+    private          List<string>     output         = new();
+    private          string           currentCommand = string.Empty;
+    private          ElementReference _inputRef;
+    private          ElementReference _outputContainer;
+    private          bool             _hasRenderedOnce;
+
 
     [Parameter] public EventCallback<string> OnCommandEntered { get; set; }
     [Parameter] public EventCallback<string> OnOutputLine     { get; set; }
     
+    private string?      _lastPrefix;
+    private int          _tabIndex   = 0;
+    private List<string> _tabMatches = new();
+    
+    private static readonly string[] _knownCommands = new[]
+                                                      {
+                                                          "help",
+                                                          "clear",
+                                                          "list",
+                                                          "run",
+                                                          "exit",
+                                                          "status",
+                                                          "reload",
+                                                          "history"
+                                                      };
+    
+    public async Task FocusAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("consolePanel.focusInput", _inputRef);
+        }
+        catch
+        {
+            // ignored - can happen if console not rendered yet
+        }
+    }
+    
     private async Task HandleKey(KeyboardEventArgs e)
     {
-        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(currentCommand))
+        switch (e.Key)
         {
-            output.Add($"> {currentCommand}");
-            await OnCommandEntered.InvokeAsync(currentCommand);
+            case "Enter":
+                await HandleEnter();
+                break;
+
+            case "ArrowUp":
+                HandleArrowUp();
+                break;
+
+            case "ArrowDown":
+                HandleArrowDown();
+                break;
+
+            case "Tab":
+                await HandleTab();
+                await JS.InvokeVoidAsync("consolePanel.focusInput", _inputRef);
+                break;
+        }
+
+        // Update UI after navigation
+        await InvokeAsync(StateHasChanged);
+    }
+
+    async Task HandleTab()
+    {
+        if (string.IsNullOrWhiteSpace(currentCommand))
+            return;
+
+        if (_lastPrefix != currentCommand)
+        {
+            _tabMatches = _knownCommands
+                          .Where(c => c.StartsWith(currentCommand, StringComparison.OrdinalIgnoreCase))
+                          .ToList();
+            _tabIndex   = 0;
+            _lastPrefix = currentCommand;
+        }
+
+        if (_tabMatches.Count > 0)
+        {
+            currentCommand = _tabMatches[_tabIndex];
+            _tabIndex      = (_tabIndex + 1) % _tabMatches.Count;
+        }
+
+    }
+    
+    void HandleArrowDown()
+    {
+        if (_history.Count > 0 && _historyIndex < _history.Count - 1)
+        {
+            _historyIndex++;
+            currentCommand = _history[_historyIndex];
+        }
+        else if (_historyIndex >= _history.Count - 1)
+        {
+            _historyIndex  = _history.Count; // move past end
             currentCommand = string.Empty;
         }
     }
 
-    public void WriteLine(string text)
+    void HandleArrowUp()
+    {
+        if (_history.Count > 0 && _historyIndex > 0)
+        {
+            _historyIndex--;
+            currentCommand = _history[_historyIndex];
+        }
+        else if (_historyIndex == -1 && _history.Count > 0)
+        {
+            _historyIndex  = _history.Count - 1;
+            currentCommand = _history[_historyIndex];
+        }
+    }
+
+    async Task HandleEnter()
+    {
+        if (!string.IsNullOrWhiteSpace(currentCommand))
+        {
+            output.Add($"> {currentCommand}");
+            _history.Add(currentCommand);
+            _historyIndex = _history.Count; // reset to end
+            await OnCommandEntered.InvokeAsync(currentCommand);
+            currentCommand = string.Empty;
+            await ScrollToBottomAsync();
+        }
+    }
+
+    public async void WriteLine(string text)
     {
         output.Add(text);
         StateHasChanged();
-        _ = OnOutputLine.InvokeAsync(text);
+        
+        await OnOutputLine.InvokeAsync(text);
+        await ScrollToBottomAsync();
     }
+    
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JS.InvokeVoidAsync("consolePanel.preventTabDefault", _inputRef);
+        }
 
+        await JS.InvokeVoidAsync("consolePanel.focusInput", _inputRef);
+        await ScrollToBottomAsync();
+        _hasRenderedOnce = true;
+    }
+    
+    private async Task ScrollToBottomAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("consolePanel.scrollToBottom", _outputContainer);
+        }
+        catch
+        {
+            // safe to ignore if container not yet rendered
+        }
+    }
+    
     public void Clear() => output.Clear();
     
 }

@@ -6,13 +6,60 @@
      title="@(HealthService.IsHealthy ? "API healthy" : "API unreachable")">
 </div>
 
+<div class="api-status-indicator @(pulse ? "pulse" : "") @(isHealthy ? "healthy" : "unhealthy") @(isAlive ? "alive" : "stale")"
+     title="@(isHealthy ? $"Last Heartbeat: {ApiService.LastHeartbeat}" : "API unreachable")">
+    <i class="bi bi-activity"></i>
+</div>
+
 @code {
+    private bool pulse;
+    private bool isHealthy = true;
+    private bool isAlive   = true;
+    
+    [Inject] private CocoApiService ApiService { get; set; } = default!;
+    
     protected override void OnInitialized()
     {
+        ApiService.OnHeartbeat        += HandleHeartbeat;
         HealthService.OnStatusChanged += HandleStatusChanged;
+        
+        _ = MonitorAliveAsync();
     }
+    
+    private async Task MonitorAliveAsync()
+    {
+        while (true)
+        {
+            isAlive = (DateTime.UtcNow.ToLocalTime() - ApiService.LastHeartbeat).TotalSeconds < 10;
+            await InvokeAsync(StateHasChanged);
+            await Task.Delay(2000);
+        }
+    }
+    
+    private async void HandleHeartbeat()
+    {
+        await InvokeAsync(async () =>
+        {
+            // reset class to ensure CSS reflow
+            pulse = false;
+            StateHasChanged();
+            await Task.Delay(10); // give browser a frame to drop the class
 
+            pulse = true;
+            StateHasChanged();
+
+            await Task.Delay(400); // length of animation
+            pulse = false;
+            StateHasChanged();
+        });
+    }
+    
     private void HandleStatusChanged() => InvokeAsync(StateHasChanged);
 
-    public void Dispose() => HealthService.OnStatusChanged -= HandleStatusChanged;
+    public void Dispose()
+    {
+        HealthService.OnStatusChanged -= HandleStatusChanged;
+        ApiService.OnHeartbeat        -= HandleHeartbeat;
+    }
+
 }

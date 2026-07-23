@@ -1,5 +1,4 @@
-using System.Timers;
-using Coco.Web.Models;
+using Coco.Contracts.Models;
 using Timer = System.Timers.Timer;
 
 namespace Coco.Web.Services;
@@ -74,6 +73,7 @@ public class ApiHealthService : IAsyncDisposable
     {
         _timer.Stop();
         _timer.Dispose();
+        
         await Task.CompletedTask;
     }
 }

@@ -58,3 +58,7 @@ nunit-*.xml
 bin/
 obj/
 
+# Backup & User files
+*.moved
+*.DotSettings.user
+

@@ -1,5 +1,4 @@
-﻿@using Coco.Web.Components.Shared
-@using Coco.Web.Services
+﻿@using Coco.Web.Services
 @inherits LayoutComponentBase
 
 @inject ApiHealthService HealthService
@@ -13,14 +12,40 @@
     <main>
         
         <div class="top-row px-4">
-            <a href="http://localhost:5292/scalar/v1#tag/" target="_blank">Coco.APIs</a>
-            
-            <ApiStatusIndicator />
+            <div class="d-flex justify-content-between align-items-center">
+                <!-- Left: activity feed -->
+                <GlobalActivityFeed />
+
+                <!-- Right: link + API status -->
+                <div class="d-flex align-items-center gap-3">
+                    <a href="http://localhost:5292/scalar/v1#tag/" target="_blank"
+                       class="text-light text-decoration-none">
+                        Coco.APIs
+                    </a>
+                    <ApiStatusIndicator />
+                </div>
+            </div>
         </div>
 
         <article class="content px-4">
             @Body
         </article>
+        
+        @*Works, but all on the right*@
+        @* <div class="top-row px-4"> *@
+        @*     <div class="d-flex justify-content-between align-items-center"> *@
+        @*         <a href="http://localhost:5292/scalar/v1#tag/" target="_blank" *@
+        @*            class="text-light text-decoration-none">Coco.APIs</a> *@
+        @*         <ApiStatusIndicator /> *@
+        @*     </div> *@
+        @* *@
+        @*     <div class="mt-1"> *@
+        @*         <GlobalActivityFeed /> *@
+        @*     </div> *@
+        @* </div> *@
+        @* <article class="content px-4"> *@
+        @*     @Body *@
+        @* </article> *@
     </main>
 </div>
 
