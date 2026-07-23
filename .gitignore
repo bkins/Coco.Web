@@ -61,4 +61,5 @@ obj/
 # Backup & User files
 *.moved
 *.DotSettings.user
+*.sln.DotSettings.user
 
