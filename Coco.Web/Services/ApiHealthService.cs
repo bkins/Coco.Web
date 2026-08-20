@@ -27,6 +27,8 @@ public class ApiHealthService : IAsyncDisposable
 
     public HealthResponse? LastResponse { get; private set; }
 
+    private readonly CancellationTokenSource _cts = new();
+
     public ApiHealthService(CocoApiService apiService)
     {
         _apiService = apiService;
@@ -38,8 +40,14 @@ public class ApiHealthService : IAsyncDisposable
         
         _ = Task.Run(async () =>
         {
-            await Task.Delay(1000);
-            await CheckHealthAsync();
+            try
+            {
+                await Task.Delay(1000, _cts.Token);
+                await CheckHealthAsync();
+            }
+            catch (OperationCanceledException)
+            {
+            }
         });
 
     }
@@ -71,6 +79,8 @@ public class ApiHealthService : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        _cts.Cancel();
+        _cts.Dispose();
         _timer.Stop();
         _timer.Dispose();
         
