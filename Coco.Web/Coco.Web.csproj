@@ -19,6 +19,7 @@
         <PackageReference Include="ChartJs.Blazor.Fork" Version="2.0.2" />
         <PackageReference Include="Markdig" Version="0.43.0" />
         <PackageReference Include="Syncfusion.Blazor.Charts" Version="26.1.35" />
+        <ProjectReference Include="..\..\CP.Shared.Primitives\CP.Shared.Primitives\CP.Shared.Primitives.csproj" />
         <ProjectReference Include="..\..\Coco.Contracts\Coco.Contracts\Coco.Contracts.csproj" />
 <!--        "C:\Users\benho\source\repos\Coco.Contracts\Coco.Contracts\Coco.Contracts.csproj"/>-->
     </ItemGroup>

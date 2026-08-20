@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 using Coco.Contracts.Models;
 using Coco.Web.Models;
@@ -176,8 +176,8 @@ public class CocoApiService
     {
         var    query = new List<string>();
         
-        if (!string.IsNullOrEmpty(filter?.Operation)) query.Add($"operation={filter.Operation}");
-        if (!string.IsNullOrEmpty(filter?.Level))     query.Add($"level={filter.Level}");
+        if ((filter?.Operation).HasValue()) query.Add($"operation={filter.Operation}");
+        if ((filter?.Level).HasValue())     query.Add($"level={filter.Level}");
         if (filter?.From is { } from)                 query.Add($"from={from:o}");
         if (filter?.To is { } to)                     query.Add($"to={to:o}");
 
@@ -230,7 +230,7 @@ public class CocoApiService
             var line = await reader.ReadLineAsync();
             const string data = "data: ";
             
-            if (string.IsNullOrWhiteSpace(line) 
+            if (line.HasNoValue() 
              || !line.StartsWith(data))
             {
                 continue;
@@ -246,8 +246,8 @@ public class CocoApiService
                                                          });
             if (progress == null) continue;
 
-            if ((json.Contains("\"Heartbeat\"",   StringComparison.OrdinalIgnoreCase)
-              || json.Contains("\"HealthCheck\"", StringComparison.OrdinalIgnoreCase))
+            if ((json.ContainsIgnoreCase("\"Heartbeat\"")
+              || json.ContainsIgnoreCase("\"HealthCheck\""))
              && _cocoApiServiceInstance is not null)
             {
                 _cocoApiServiceInstance.LastHeartbeat = DateTime.UtcNow.ToLocalTime();
@@ -277,7 +277,7 @@ public class CocoApiService
         while (!reader.EndOfStream)
         {
             var line = await reader.ReadLineAsync();
-            if (string.IsNullOrWhiteSpace(line) || !line.StartsWith("data: ")) continue;
+            if (line.HasNoValue() || !line.StartsWith("data: ")) continue;
 
             var json = line.Substring(6);
             var progress = JsonSerializer.Deserialize<T>(json
@@ -301,8 +301,8 @@ public class CocoApiService
     {
         var query = new List<string>();
 
-        if (!string.IsNullOrEmpty(filter?.Operation)) query.Add($"operation={filter.Operation}");
-        if (!string.IsNullOrEmpty(filter?.Level))     query.Add($"level={filter.Level}");
+        if ((filter?.Operation).HasValue()) query.Add($"operation={filter.Operation}");
+        if ((filter?.Level).HasValue())     query.Add($"level={filter.Level}");
         if (filter?.From is { } from)                 query.Add($"from={from:o}");
         if (filter?.To is { } to)                     query.Add($"to={to:o}");
 
