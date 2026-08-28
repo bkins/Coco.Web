@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Coco.Contracts.Models;
 using Coco.Web.Models;
@@ -225,9 +225,8 @@ public class CocoApiService
         using var stream = await response.Content.ReadAsStreamAsync();
         using var reader = new StreamReader(stream);
 
-        while (!reader.EndOfStream)
+        while (await reader.ReadLineAsync() is { } line)
         {
-            var line = await reader.ReadLineAsync();
             const string data = "data: ";
             
             if (line.HasNoValue() 

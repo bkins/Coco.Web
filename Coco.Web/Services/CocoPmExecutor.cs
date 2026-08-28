@@ -44,19 +44,15 @@ public class CocoPmExecutor
         }
 
         // stream stdout
-        while (!process.StandardOutput.EndOfStream)
+        while (await process.StandardOutput.ReadLineAsync() is { } line)
         {
-            var line = await process.StandardOutput.ReadLineAsync();
-            if (line != null)
-                yield return line;
+            yield return line;
         }
 
         // stream stderr
-        while (!process.StandardError.EndOfStream)
+        while (await process.StandardError.ReadLineAsync() is { } errLine)
         {
-            var line = await process.StandardError.ReadLineAsync();
-            if (line != null)
-                yield return $"<span class='text-danger'>{line}</span>";
+            yield return $"<span class='text-danger'>{errLine}</span>";
         }
 
         await process.WaitForExitAsync();
